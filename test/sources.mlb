@@ -1,0 +1,16 @@
+(* Test executable basis: the INI library plus the harness, helpers, and
+   per-feature suites. *)
+$(SML_LIB)/basis/basis.mlb
+
+../src/ini.mlb
+
+harness.sml
+support.sml
+test_parse.sml
+test_comments.sml
+test_whitespace.sml
+test_quoted.sml
+test_getset.sml
+test_roundtrip.sml
+entry.sml
+main.sml

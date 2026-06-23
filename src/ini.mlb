@@ -1,0 +1,8 @@
+(* MLB for the sml-ini library: the Basis library plus the INI sources.
+ * Consumers reference this file.
+ *
+ * There are no vendored dependencies; the structure `Ini` is the only thing
+ * this library exports. *)
+$(SML_LIB)/basis/basis.mlb
+ini.sig
+ini.sml
