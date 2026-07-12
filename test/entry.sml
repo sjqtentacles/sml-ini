@@ -8,6 +8,7 @@ fun runAllSuites () =
   ; QuotedTests.run ()
   ; GetSetTests.run ()
   ; RoundtripTests.run ()
+  ; PropertyTests.run ()
   ; Harness.run () )
 
 fun main () =

@@ -203,9 +203,17 @@ struct
 
   fun serialize (cfg : t) =
     (* Blank line between sections keeps the output readable and parses back
-       identically. Filter out the implicit-empty global just in case. *)
+       identically. The global section (name "") must come first regardless
+       of where it sits in `cfg`'s internal list order: `parse` only ever
+       attributes a key/value line to the global bucket when it precedes any
+       "[section]" header, so a global entry that was `set` *after* a named
+       section already exists would otherwise serialize after that
+       section's "[name]" header and silently get re-attributed to that
+       named section on reparse instead of round-tripping to "". `setIn`
+       only ever creates at most one "" entry, so this partition is exact. *)
     let
-      val rendered = List.map renderSection cfg
+      val (globals, named) = List.partition (fn (s, _) => s = "") cfg
+      val rendered = List.map renderSection (globals @ named)
     in
       String.concatWith "\n" rendered
     end
