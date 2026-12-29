@@ -87,6 +87,20 @@ struct
                  (SOME "v", I.get garbage {section = "s", key = "k"})
       val () = checkPairs "only the valid pair survives"
                  (["k=v"], I.keys garbage "s")
+
+      val () = Harness.section "byte-order mark at the start is ignored"
+      val bom = "\239\187\191"
+      val b1 = I.parse (bom ^ "[s]\nk = v\n")
+      val () = Harness.checkStringList "header on the first line"
+                 (["s"], I.sections b1)
+      val () = checkOpt "key under it" (SOME "v", I.get b1 {section = "s", key = "k"})
+      val () = checkOpt "key on the first line"
+                 (SOME "v", I.get (I.parse (bom ^ "k = v")) {section = "", key = "k"})
+      val () = Harness.checkStringList "nothing but the mark"
+                 ([], I.sections (I.parse bom))
+      val () = checkOpt "kept anywhere else"
+                 (SOME "v", I.get (I.parse ("\n" ^ bom ^ "k = v"))
+                              {section = "", key = bom ^ "k"})
     in
       ()
     end

@@ -13,7 +13,7 @@ both [MLton](http://mlton.org/) and [Poly/ML](https://www.polyml.org/).
 
 ## Status
 
-- 69 assertions, green on MLton and Poly/ML.
+- 97 assertions, green on MLton and Poly/ML.
 - Basis library only; no vendored dependencies, builds standalone.
 - Pure and deterministic across compilers: no FFI, no wall-clock, no ambient
   randomness, no threads. The same input string always parses to the same
@@ -78,6 +78,10 @@ val empty     : t
 val parse     : string -> t                                  (* total: malformed lines skipped *)
 val get       : t -> {section : string, key : string} -> string option
 val set       : t -> {section : string, key : string} -> string -> t
+val validSection : string -> bool                            (* what set accepts *)
+val validKey     : string -> bool
+val validValue   : string -> bool
+exception Invalid of string                                  (* raised by set otherwise *)
 val sections  : t -> string list                             (* first-appearance order *)
 val keys      : t -> string -> (string * string) list        (* first-appearance order *)
 val serialize : t -> string
@@ -98,7 +102,8 @@ val serialize : t -> string
   **comment** and is ignored. `;`/`#` *inside* a value are kept verbatim.
 - Re-assigning a key in the same section **overwrites** it (last write wins)
   while keeping its original position.
-- A trailing `\r` is stripped, so **CRLF** input behaves like LF.
+- A trailing `\r` is stripped, so **CRLF** input behaves like LF, and a UTF-8
+  byte-order mark at the start of the text is ignored.
 - Any other line (e.g. one with no `=`, or `= v` with an empty key) is
   **malformed and skipped**: `parse` is total and never raises.
 
@@ -110,9 +115,12 @@ val serialize : t -> string
   removed and its **inner whitespace preserved** exactly. A lone/unmatched
   quote is kept verbatim.
 - `serialize` re-quotes a value only when needed to survive a round-trip
-  (leading/trailing whitespace, a leading `;`/`#`, or an embedded `"`, newline,
-  or carriage return), so `parse (serialize cfg)` is structurally equal to
-  `cfg`.
+  (leading/trailing whitespace, a leading `;`/`#`, or an embedded `"` or
+  carriage return), so `parse (serialize cfg)` is structurally equal to `cfg`.
+- INI has no way to write some text, so `set` raises `Invalid` on a newline
+  anywhere, surrounding whitespace in a key or section name, and a key that is
+  empty, contains `=` or starts with `;` or `#`. Check untrusted input first
+  with `validSection`, `validKey` and `validValue`.
 
 ### Ordering & serialization
 
@@ -131,7 +139,7 @@ make example     # build + run examples/demo.sml
 make clean
 ```
 
-Both compilers run the same strict-TDD suite (69 assertions) over fixed config
+Both compilers run the same strict-TDD suite (97 assertions) over fixed config
 texts with hand-derived expected results: section/global bucketing and ordering,
 `;`/`#` comments and blank lines, whitespace trimming on keys/values/section
 names, double-quoted values preserving inner whitespace, `get`/`set` semantics
