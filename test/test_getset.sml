@@ -57,6 +57,30 @@ struct
       val s2 = I.set sample {section = "extra", key = "x"} "y"
       val () = Harness.checkStringList "extra appended last"
                  (["", "server", "client", "extra"], I.sections s2)
+
+      val () = Harness.section "set rejects text that INI cannot carry"
+      fun rejects name (s, k, v) =
+        Harness.check name
+          ((ignore (I.set I.empty {section = s, key = k} v); false)
+           handle I.Invalid _ => true)
+      val () = rejects "newline in value" ("s", "k", "a\nb")
+      val () = rejects "value that would add a section"
+                 ("s", "k", "x\n[admin]\nroot = yes")
+      val () = rejects "empty key" ("s", "", "v")
+      val () = rejects "= in key" ("s", "a=b", "v")
+      val () = rejects "newline in key" ("s", "a\nb", "v")
+      val () = rejects "key like a ; comment" ("s", ";k", "v")
+      val () = rejects "key like a # comment" ("s", "#k", "v")
+      val () = rejects "space before key" ("s", " k", "v")
+      val () = rejects "tab after key" ("s", "k\t", "v")
+      val () = rejects "newline in section" ("a\nb", "k", "v")
+      val () = rejects "space around section" (" a ", "k", "v")
+      val () = rejects "blank section" ("  ", "k", "v")
+      val () = Harness.check "predicates agree"
+                 (I.validSection "" andalso I.validSection "a]b"
+                  andalso not (I.validSection "a ")
+                  andalso I.validKey "a;b" andalso not (I.validKey "a=b")
+                  andalso I.validValue "" andalso not (I.validValue "\n"))
     in
       ()
     end

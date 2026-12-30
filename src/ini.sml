@@ -24,6 +24,8 @@ struct
   type section = string * (string * string) list
   type t = section list
 
+  exception Invalid of string
+
   val empty : t = []
 
   (* ---- character / string helpers (ASCII, Basis-only) ---- *)
@@ -144,10 +146,15 @@ struct
             end
     end
 
+  (* UTF-8 byte-order mark, which some editors put at the start of a file. *)
+  val bom = "\239\187\191"
+  fun hasBom s = String.isPrefix bom s
+  fun stripBom s = if hasBom s then String.extract (s, size bom, NONE) else s
+
   fun parse (input : string) : t =
     let
       val (cfg, _) =
-        List.foldl applyLine (empty, "") (splitLines input)
+        List.foldl applyLine (empty, "") (splitLines (stripBom input))
     in
       (* Drop a global section that never received a key (it only exists as the
          implicit starting bucket). Named empty sections are kept. *)
@@ -164,7 +171,22 @@ struct
            SOME (_, v) => SOME v
          | NONE => NONE)
 
-  fun set (cfg : t) {section, key} value = setIn (cfg, section, key, value)
+  (* Text that `serialize` can write so that `parse` reads it back. *)
+  fun oneLine s = not (Char.contains s #"\n")
+  fun trimmed s = trim s = s
+
+  val validValue = oneLine
+  fun validSection s = oneLine s andalso trimmed s
+  fun validKey k =
+    k <> "" andalso oneLine k andalso trimmed k
+    andalso not (Char.contains k #"=")
+    andalso not (startsWith (k, #";")) andalso not (startsWith (k, #"#"))
+
+  fun set (cfg : t) {section, key} value =
+    if not (validSection section) then raise Invalid "section name"
+    else if not (validKey key) then raise Invalid "key"
+    else if not (validValue value) then raise Invalid "value"
+    else setIn (cfg, section, key, value)
 
   fun sections (cfg : t) = List.map (fn (s, _) => s) cfg
 
@@ -182,16 +204,20 @@ struct
 
   (* A value must be quoted iff round-tripping it unquoted would change it:
      leading/trailing whitespace would be trimmed, and a leading ';'/'#' or an
-     embedded newline/quote would alter parsing. *)
+     embedded carriage return/quote would alter parsing. (`set` keeps newlines
+     out.) *)
   fun needsQuote v =
     v <> trim v
     orelse startsWith (v, #";")
     orelse startsWith (v, #"#")
-    orelse containsChar (v, fn c => c = #"\n" orelse c = #"\r" orelse c = #"\"")
+    orelse containsChar (v, fn c => c = #"\r" orelse c = #"\"")
 
-  fun renderValue v = if needsQuote v then "\"" ^ v ^ "\"" else v
-
-  fun renderPair (k, v) = k ^ " = " ^ renderValue v ^ "\n"
+  (* A line that starts with '[' and ends with ']' is a section header, so such
+     a key/value pair has its value quoted too. *)
+  fun renderPair (k, v) =
+    let val likeHeader = startsWith (k, #"[") andalso endsWith (v, #"]")
+        val v' = if needsQuote v orelse likeHeader then "\"" ^ v ^ "\"" else v
+    in k ^ " = " ^ v' ^ "\n" end
 
   fun renderSection (name, ps) =
     let
@@ -213,8 +239,10 @@ struct
        only ever creates at most one "" entry, so this partition is exact. *)
     let
       val (globals, named) = List.partition (fn (s, _) => s = "") cfg
-      val rendered = List.map renderSection (globals @ named)
+      val text = String.concatWith "\n" (List.map renderSection (globals @ named))
     in
-      String.concatWith "\n" rendered
+      (* `parse` drops one byte-order mark, so a first key that really starts
+         with those bytes needs another in front. *)
+      if hasBom text then bom ^ text else text
     end
 end

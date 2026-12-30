@@ -33,10 +33,7 @@ struct
      produces either. The global section "" is included via a dedicated
      oneof branch. Keys must be non-empty: `parse` deliberately treats a
      line with an empty key ("= v") as unparseable and skips it (ini.sml's
-     `applyLine`), even though the abstract `set`/`get` API happily accepts
-     an empty key -- so `Ini.set` can build a config `parse` can never
-     reproduce from `serialize`d text. That's a genuine asymmetry in the
-     documented grammar, not a library bug; the generator avoids it. *)
+     `applyLine`), so `Ini.set` raises `Invalid` on one. *)
   val genIdent = Check.stringOf (Check.charRange (#"a", #"z"))
   val genSection = Check.oneof [Check.pure "", genIdent]
   val genKey = Check.map String.implode (Check.nonEmptyListOf (Check.charRange (#"a", #"z")))

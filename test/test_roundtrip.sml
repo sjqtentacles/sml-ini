@@ -68,6 +68,17 @@ struct
       val () = checkOpt "empty value preserved"
                  (SOME "", I.get rt {section = "vals", key = "empty"})
 
+      val () = Harness.section "round-trip of unusual keys and sections"
+      fun single (s, k, v) = I.set I.empty {section = s, key = k} v
+      val () = checkRoundtrip "pair that looks like a header"
+                 (single ("s", "[a", "b]"))
+      val () = checkRoundtrip "brackets as key and value" (single ("s", "[", "]"))
+      val () = checkRoundtrip "bracket in section name" (single ("a]b", "k", "v"))
+      val () = checkRoundtrip "carriage return in value" (single ("s", "k", "a\r"))
+      val () = checkRoundtrip "comment marks inside a key" (single ("s", "a;b#c", "v"))
+      val () = checkRoundtrip "key starting with byte-order mark bytes"
+                 (single ("", "\239\187\191k", "v"))
+
       val () = Harness.section "quoted value round-trips through serialize"
       val padCfg = I.parse "[s]\nk = \"  pad  \"\n"
       val () = checkRoundtrip "quoted padding survives" padCfg

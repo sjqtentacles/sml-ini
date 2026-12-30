@@ -11,7 +11,8 @@
    randomness, and no threads: the same input string always parses to the same
    configuration, and `serialize` always produces byte-identical output.
 
-   Grammar (line-oriented; lines split on "\n", a trailing "\r" is stripped):
+   Grammar (line-oriented; lines split on "\n", a trailing "\r" is stripped, and
+   so is a UTF-8 byte-order mark at the start of the text):
      - A `[name]` line opens a section; subsequent keys land in it. Surrounding
        whitespace around `name` is trimmed.
      - A `key = value` line adds a pair to the current section. The key is the
@@ -30,8 +31,9 @@
      - An unquoted value is trimmed of surrounding whitespace.
      - A value wrapped in matching double quotes ("...") has the quotes removed
        and its *inner* whitespace preserved exactly; `serialize` re-quotes any
-       value that needs it (leading/trailing whitespace, or an embedded `;`,
-       `#`, `"`, or newline) so that parse->serialize->parse is stable.
+       value that needs it (leading/trailing whitespace, a leading `;` or `#`,
+       or an embedded `"` or carriage return) so that
+       parse->serialize->parse is stable. A value cannot hold a newline.
 
    Ordering:
      - `sections` lists section names in first-appearance order. The global
@@ -44,6 +46,10 @@ signature INI =
 sig
   (* A parsed configuration. Abstract: build it with `parse` (or `empty`). *)
   type t
+
+  (* Raised by `set` on text that INI syntax cannot carry; the argument says
+     which part was at fault. *)
+  exception Invalid of string
 
   (* The empty configuration: no sections, no keys. *)
   val empty : t
@@ -58,8 +64,17 @@ sig
   (* `set cfg {section, key} v` returns `cfg` with `key` bound to `v` in
      `section`, creating the section (and/or key) if needed. Overwriting an
      existing key keeps its position; a new key is appended; a new section is
-     appended after existing sections. *)
+     appended after existing sections. Raises `Invalid` unless `section`,
+     `key` and `v` satisfy the three predicates below, since `parse` could not
+     read the result back from `serialize`. *)
   val set : t -> {section : string, key : string} -> string -> t
+
+  (* A section name must have no newline and no surrounding whitespace ("" is
+     the global section). A key must also be non-empty, contain no `=` and not
+     start with `;` or `#`. A value must have no newline. *)
+  val validSection : string -> bool
+  val validKey     : string -> bool
+  val validValue   : string -> bool
 
   (* Section names in first-appearance order. The global section "" appears
      iff it holds at least one key. *)
